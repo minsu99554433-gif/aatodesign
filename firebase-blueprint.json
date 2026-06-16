@@ -1,0 +1,115 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile with role details",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Unique Firebase Authentication UID of the user"
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the user"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name of the user"
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Google Profile picture URL"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"],
+          "description": "Role of the user in the system"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of profile creation"
+        }
+      },
+      "required": ["userId", "email", "displayName", "role", "createdAt"]
+    },
+    "Reservation": {
+      "title": "Reservation",
+      "description": "User space design reservation detail",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique document identifier"
+        },
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user who requested the reservation"
+        },
+        "clientName": {
+          "type": "string",
+          "description": "Customer name"
+        },
+        "clientPhone": {
+          "type": "string",
+          "description": "Customer contact number"
+        },
+        "visitDate": {
+          "type": "string",
+          "description": "Requested site visit date"
+        },
+        "visitTime": {
+          "type": "string",
+          "description": "Requested site visit time slot"
+        },
+        "address": {
+          "type": "string",
+          "description": "Site address details"
+        },
+        "areaSize": {
+          "type": "number",
+          "description": "Size of the space in Pyung unit"
+        },
+        "scope": {
+          "type": "array",
+          "description": "Selected design options/scope (e.g., remodeling, layout shift)"
+        },
+        "budget": {
+          "type": "string",
+          "description": "Allocated design budget level"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "ongoing", "completed"],
+          "description": "Workflow phase status: pending (대기중), confirmed (상담 확정), ongoing (시공 진행), completed (완료)"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional customer special requirements"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of reservation creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of reservation updates"
+        }
+      },
+      "required": ["id", "userId", "clientName", "clientPhone", "visitDate", "visitTime", "address", "areaSize", "scope", "budget", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User account and profile document"
+    },
+    "/reservations/{reservationId}": {
+      "schema": "Reservation",
+      "description": "Consultation booking reservation document"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "AATO DESIGN",
+  "description": "럭셔리 및 프리미엄 인테리어 브랜드 아토디자인의 우아한 포트폴리오 쇼케이스와 디렉션, 예약 대시보드 및 예약 조회 시스템",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

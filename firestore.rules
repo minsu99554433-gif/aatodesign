@@ -1,0 +1,105 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable, hardened global helpers
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'minsu99554433@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    // Validate User Entity
+    function isValidUser(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.email is string && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() <= 200 &&
+             data.role is string && (data.role == 'user' || data.role == 'admin');
+    }
+
+    // Validate Reservation Entity
+    function isValidReservation(data) {
+      return data.id is string && data.id.size() <= 128 &&
+             data.userId is string && data.userId.size() <= 128 &&
+             data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 100 &&
+             data.clientPhone is string && data.clientPhone.size() >= 5 && data.clientPhone.size() <= 30 &&
+             data.visitDate is string && data.visitDate.size() <= 20 &&
+             data.visitTime is string && data.visitTime.size() <= 30 &&
+             data.address is string && data.address.size() <= 500 &&
+             data.areaSize is number && data.areaSize > 0 && data.areaSize <= 10000 &&
+             data.scope is list && data.scope.size() <= 10 &&
+             data.budget is string && data.budget.size() <= 50 &&
+             data.status is string && (data.status == 'pending' || data.status == 'confirmed' || data.status == 'ongoing' || data.status == 'completed');
+    }
+
+    // Users Collection rules
+    match /users/{userId} {
+      allow get: if isSignedIn() && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && 
+                    isOwner(userId) && 
+                    isValidUser(request.resource.data) && 
+                    request.resource.data.createdAt == request.time && 
+                    request.resource.data.role == 'user' &&
+                    request.resource.data.keys().hasAll(['userId', 'email', 'displayName', 'role', 'createdAt', 'photoURL']) &&
+                    request.resource.data.keys().size() == 6;
+      allow update: if isSignedIn() && (
+                    isAdmin() || 
+                    (isOwner(userId) && 
+                     request.resource.data.role == resource.data.role && 
+                     request.resource.data.createdAt == resource.data.createdAt && 
+                     isValidUser(request.resource.data))
+                    );
+      allow delete: if isAdmin();
+    }
+
+    // Reservations Collection rules
+    match /reservations/{reservationId} {
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      
+      allow create: if isSignedIn() && 
+                    isValidId(reservationId) && 
+                    request.resource.data.userId == request.auth.uid &&
+                    request.resource.data.createdAt == request.time &&
+                    request.resource.data.updatedAt == request.time &&
+                    request.resource.data.status == 'pending' &&
+                    isValidReservation(request.resource.data) &&
+                    request.resource.data.keys().hasAll(['id', 'userId', 'clientName', 'clientPhone', 'visitDate', 'visitTime', 'address', 'areaSize', 'scope', 'budget', 'status', 'createdAt', 'updatedAt']) &&
+                    (request.resource.data.keys().size() == 13 || (request.resource.data.keys().size() == 14 && request.resource.data.keys().hasAll(['notes'])));
+
+      allow update: if isSignedIn() && (
+        // Admin can update anything, status, etc.
+        (isAdmin() && request.resource.data.updatedAt == request.time && isValidReservation(request.resource.data)) ||
+        // User can update if they are the owner, can't change status/createdAt, can change other details
+        (resource.data.userId == request.auth.uid && 
+         request.resource.data.userId == request.auth.uid &&
+         request.resource.data.status == resource.data.status &&
+         request.resource.data.createdAt == resource.data.createdAt &&
+         request.resource.data.updatedAt == request.time &&
+         isValidReservation(request.resource.data) &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clientName', 'clientPhone', 'visitDate', 'visitTime', 'address', 'areaSize', 'scope', 'budget', 'notes', 'updatedAt']))
+      );
+
+      allow delete: if isSignedIn() && (resource.data.userId == request.auth.uid && resource.data.status == 'pending' || isAdmin());
+    }
+  }
+}
